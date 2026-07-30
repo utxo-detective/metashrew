@@ -34,7 +34,7 @@ pub fn create_optimized_options() -> Options {
     // Large block cache to reduce bloom filter I/O (primary bottleneck)
     let cache_size = if let Ok(available_memory) = get_available_memory() {
         // Use 25% of available memory, but at least 4GB and at most 16GB
-        (available_memory / 4).max(4 * 1024 * 1024 * 1024).min(16 * 1024 * 1024 * 1024)
+        (available_memory / 4).max(4 * 1024 * 1024 * 1024).min(24 * 1024 * 1024 * 1024)
     } else {
         8 * 1024 * 1024 * 1024 // Default to 8GB
     };
@@ -46,7 +46,12 @@ pub fn create_optimized_options() -> Options {
     table_opts.set_block_cache(&cache);
     
     // Larger block size to reduce filter block count (reduces I/O overhead)
-    table_opts.set_block_size(256 * 1024); // 256KB blocks (up from typical 64KB)
+    // 32KB blocks: this workload is dominated by point lookups (indexer __get
+    // storm); with 256KB blocks every cache miss reads + checksums 256KB for a
+    // few bytes of value — perf showed ~25% of monster-block time in
+    // page-cache reads + XXH3. 32KB keeps bloom+index effective with 8x less
+    // read amplification per miss.
+    table_opts.set_block_size(32 * 1024);
     
     // Aggressive caching for filter blocks (primary bottleneck)
     table_opts.set_cache_index_and_filter_blocks(true);
@@ -102,6 +107,9 @@ pub fn create_optimized_options() -> Options {
     // CRITICAL: Disable direct I/O to improve caching (reduces filter block I/O)
     // This is a key optimization based on the performance analysis
     opts.set_use_direct_reads(false);
+    // Indexer gets overwhelmingly hit existing keys; skip bloom filters on
+    // the bottommost level (the bulk of filter bytes) to free cache for data.
+    opts.set_optimize_filters_for_hits(true);
     opts.set_use_direct_io_for_flush_and_compaction(false);
     
     // === COMPRESSION CONFIGURATION ===
@@ -139,8 +147,10 @@ pub fn create_optimized_options() -> Options {
     opts.set_wal_size_limit_mb(0); // No size limit
     
     // === METASHREW-SPECIFIC OPTIMIZATIONS ===
-    // Enable statistics for monitoring
-    opts.enable_statistics();
+    // Statistics disabled: perf shows ~9% of the hot indexing thread in
+    // rocksdb::port::PhysicalCoreID() from per-core ticker bumps when
+    // statistics are enabled. Re-enable temporarily when diagnosing.
+    // opts.enable_statistics();
     
     // Optimize for the append-only pattern used by metashrew
     opts.set_allow_concurrent_memtable_write(true);
