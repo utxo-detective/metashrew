@@ -1611,8 +1611,10 @@ pub async fn run_prod(args: Args) -> Result<()> {
                 .with_view_limits(view_limits_cfg.clone());
         run_generic(args, runtime_adapter, storage_adapter).await
     } else {
-        let adapter =
-            RocksDBRuntimeAdapter::open_optimized(args.db_path.to_string_lossy().to_string())?;
+        let adapter = RocksDBRuntimeAdapter::open(
+            args.db_path.to_string_lossy().to_string(),
+            rockshrew_runtime::create_optimized_options(),
+        )?;
         // Engine construction now lives inside MetashrewRuntime::load (see
         // metashrew_runtime::indexer_config for the deterministic-flags
         // rationale). Previously this site built a bare-defaults engine
