@@ -247,7 +247,7 @@ pub trait KeyValuePointer {
         Self: Sized,
     {
         let mut key = (*self.unwrap()).clone();
-        key.extend(word.to_string().into_bytes());
+        key.extend_from_slice(word.as_bytes());
         let mut ptr = Self::wrap(&key);
         ptr.inherits(self);
         ptr
@@ -422,7 +422,7 @@ pub trait KeyValuePointer {
     where
         Self: Sized,
     {
-        let mut val = keyword.to_string().into_bytes();
+        let mut val = keyword.as_bytes().to_vec();
         val.extend((*self.unwrap()).clone());
         let mut ptr = Self::wrap(&val);
         ptr.inherits(self);

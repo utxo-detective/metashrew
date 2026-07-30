@@ -166,8 +166,8 @@ pub fn get_cache() -> &'static HashMap<Arc<Vec<u8>>, Arc<Vec<u8>>> {
 pub fn get(v: Arc<Vec<u8>>) -> Arc<Vec<u8>> {
     unsafe {
         initialize();
-        if CACHE.as_ref().unwrap().contains_key(&v.clone()) {
-            return CACHE.as_ref().unwrap().get(&v.clone()).unwrap().clone();
+        if let Some(hit) = CACHE.as_ref().unwrap().get(&v) {
+            return hit.clone();
         }
         let length: i32 = __get_len(to_passback_ptr(&mut to_arraybuffer_layout(v.as_ref())));
         let mut buffer = Vec::<u8>::new();
@@ -257,10 +257,11 @@ pub fn set(k: Arc<Vec<u8>>, v: Arc<Vec<u8>>) {
 pub fn flush() {
     unsafe {
         initialize();
-        let mut to_encode: Vec<Vec<u8>> = Vec::<Vec<u8>>::new();
-        for item in TO_FLUSH.as_ref().unwrap() {
-            to_encode.push((*item.clone()).clone());
-            to_encode.push((*(CACHE.as_ref().unwrap().get(item).unwrap().clone())).clone());
+        let flush_list = TO_FLUSH.as_ref().unwrap();
+        let mut to_encode: Vec<Vec<u8>> = Vec::with_capacity(flush_list.len() * 2);
+        for item in flush_list {
+            to_encode.push(item.as_ref().clone());
+            to_encode.push(CACHE.as_ref().unwrap().get(item).unwrap().as_ref().clone());
         }
         TO_FLUSH = Some(Vec::<Arc<Vec<u8>>>::new());
         let mut buffer = KeyValueFlush::default();
