@@ -34,7 +34,7 @@ pub fn create_optimized_options() -> Options {
     // Large block cache to reduce bloom filter I/O (primary bottleneck)
     let cache_size = if let Ok(available_memory) = get_available_memory() {
         // Use 25% of available memory, but at least 4GB and at most 16GB
-        (available_memory / 4).max(4 * 1024 * 1024 * 1024).min(16 * 1024 * 1024 * 1024)
+        (available_memory / 4).max(4 * 1024 * 1024 * 1024).min(24 * 1024 * 1024 * 1024)
     } else {
         8 * 1024 * 1024 * 1024 // Default to 8GB
     };
@@ -107,6 +107,9 @@ pub fn create_optimized_options() -> Options {
     // CRITICAL: Disable direct I/O to improve caching (reduces filter block I/O)
     // This is a key optimization based on the performance analysis
     opts.set_use_direct_reads(false);
+    // Indexer gets overwhelmingly hit existing keys; skip bloom filters on
+    // the bottommost level (the bulk of filter bytes) to free cache for data.
+    opts.set_optimize_filters_for_hits(true);
     opts.set_use_direct_io_for_flush_and_compaction(false);
     
     // === COMPRESSION CONFIGURATION ===
