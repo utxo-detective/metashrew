@@ -46,7 +46,12 @@ pub fn create_optimized_options() -> Options {
     table_opts.set_block_cache(&cache);
     
     // Larger block size to reduce filter block count (reduces I/O overhead)
-    table_opts.set_block_size(256 * 1024); // 256KB blocks (up from typical 64KB)
+    // 32KB blocks: this workload is dominated by point lookups (indexer __get
+    // storm); with 256KB blocks every cache miss reads + checksums 256KB for a
+    // few bytes of value — perf showed ~25% of monster-block time in
+    // page-cache reads + XXH3. 32KB keeps bloom+index effective with 8x less
+    // read amplification per miss.
+    table_opts.set_block_size(32 * 1024);
     
     // Aggressive caching for filter blocks (primary bottleneck)
     table_opts.set_cache_index_and_filter_blocks(true);
