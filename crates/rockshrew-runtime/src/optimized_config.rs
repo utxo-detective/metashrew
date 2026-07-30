@@ -139,8 +139,10 @@ pub fn create_optimized_options() -> Options {
     opts.set_wal_size_limit_mb(0); // No size limit
     
     // === METASHREW-SPECIFIC OPTIMIZATIONS ===
-    // Enable statistics for monitoring
-    opts.enable_statistics();
+    // Statistics disabled: perf shows ~9% of the hot indexing thread in
+    // rocksdb::port::PhysicalCoreID() from per-core ticker bumps when
+    // statistics are enabled. Re-enable temporarily when diagnosing.
+    // opts.enable_statistics();
     
     // Optimize for the append-only pattern used by metashrew
     opts.set_allow_concurrent_memtable_write(true);
